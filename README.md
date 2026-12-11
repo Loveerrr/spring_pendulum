@@ -25,7 +25,7 @@ mvn compile exec:java -Dexec.mainClass="org.example.Main"
 1. **Элемент GUI с динамическим поведением** — `PendulumViewPanel` (траектория на плоскости, масштабирование, сдвиг) и `RollingChartPanel` (прокручиваемый график с пороговой линией и обратным вызовом).
 2. **Модель физического объекта** — `SpringPendulumController` (фоновый поток, RK4, шаблон «Наблюдатель», события `ModelEvent`).
 3. **Тестирование модели** — `ModelTestSuite` (4 теста в реальном времени с графиками и отчётом).
-4. **Многооконный GUI** — `MainFrame` и 5 типов дочерних окон (`ControlWindow`, `DynamicDashboardWindow`, `TrendsWindow`, `AnimationWindow`, `ChartsWindow`) без ограничения числа экземпляров.
+4. **Многооконный GUI** — `MainFrame` и 3 типа дочерних окон (`ControlWindow`, `DynamicDashboardWindow`, `TrendsWindow`) без ограничения числа экземпляров.
 5. **GUI с динамической разметкой** — `DynamicDashboardWindow` (добавление/удаление датчиков и автоперестройка столбцов).
 6. **Сбор и визуализация трендов** — `TrendRecorder` и `TrendsWindow`.
 7. **Сохранение трендов в двоичном файле** — `BinaryTrendStorage` (`.bin`).

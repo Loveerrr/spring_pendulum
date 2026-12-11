@@ -24,8 +24,6 @@ public class MainFrame extends JFrame implements ModelListener {
     private int controlCounter = 0;
     private int dynamicCounter = 0;
     private int trendsCounter = 0;
-    private int animationCounter = 0;
-    private int chartsCounter = 0;
 
     public MainFrame() {
         super("Пружинный маятник");
@@ -89,15 +87,11 @@ public class MainFrame extends JFrame implements ModelListener {
         JButton openControlBtn = createSideButton("Параметры модели");
         JButton openDynamicBtn = createSideButton("Датчики и графики");
         JButton openTrendsBtn = createSideButton("Тренды (.bin / SQLite)");
-        JButton openAnimBtn = createSideButton("Анимация");
-        JButton openChartsBtn = createSideButton("Графики колебаний");
         JButton runTestsBtn = createSideButton("Тестирование (4 теста)");
 
         openControlBtn.addActionListener(e -> new ControlWindow(controller, ++controlCounter).setVisible(true));
         openDynamicBtn.addActionListener(e -> new DynamicDashboardWindow(controller, ++dynamicCounter).setVisible(true));
         openTrendsBtn.addActionListener(e -> new TrendsWindow(controller, ++trendsCounter).setVisible(true));
-        openAnimBtn.addActionListener(e -> new AnimationWindow(controller, ++animationCounter).setVisible(true));
-        openChartsBtn.addActionListener(e -> new ChartsWindow(controller, ++chartsCounter).setVisible(true));
         runTestsBtn.addActionListener(e -> ModelTestSuite.runAndShowReport());
 
         sidePanel.add(Box.createVerticalStrut(6));
@@ -106,10 +100,6 @@ public class MainFrame extends JFrame implements ModelListener {
         sidePanel.add(openDynamicBtn);
         sidePanel.add(Box.createVerticalStrut(8));
         sidePanel.add(openTrendsBtn);
-        sidePanel.add(Box.createVerticalStrut(8));
-        sidePanel.add(openAnimBtn);
-        sidePanel.add(Box.createVerticalStrut(8));
-        sidePanel.add(openChartsBtn);
         sidePanel.add(Box.createVerticalStrut(18));
         sidePanel.add(new JSeparator(SwingConstants.HORIZONTAL));
         sidePanel.add(Box.createVerticalStrut(12));
