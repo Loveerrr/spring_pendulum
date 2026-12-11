@@ -1,17 +1,20 @@
 package org.example.ui.windows;
 
-import org.example.ui.components.PendulumViewPanel;
 import org.example.model.ModelCommands;
+import org.example.model.ModelEvent;
 import org.example.model.ModelListener;
 import org.example.model.SpringPendulumController;
 import org.example.model.SpringPendulumState;
-import tests.ModelTestSuite;
+import org.example.tests.ModelTestSuite;
+import org.example.ui.components.PendulumViewPanel;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.function.Supplier;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.IntFunction;
 
 public class MainFrame extends JFrame implements ModelListener {
 
@@ -21,9 +24,9 @@ public class MainFrame extends JFrame implements ModelListener {
     private final JLabel statusLabel = new JLabel("Готово к запуску (нажмите «Старт»)");
     private final JLabel eventLabel = new JLabel("События: нет");
 
-    private ControlWindow controlWindow;
-    private DynamicDashboardWindow dynamicWindow;
-    private TrendsWindow trendsWindow;
+    private final Set<Integer> openControlIds = new HashSet<>();
+    private final Set<Integer> openDynamicIds = new HashSet<>();
+    private final Set<Integer> openTrendsIds = new HashSet<>();
 
     public MainFrame() {
         super("Пружинный маятник");
@@ -33,7 +36,7 @@ public class MainFrame extends JFrame implements ModelListener {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLayout(new BorderLayout(8, 8));
 
-        // 1. Верхняя панель: кнопки слева, индикатор событий по центру (не переносится)
+        // 1. Верхняя панель: кнопки слева, индикатор событий по центру
         JPanel topBar = new JPanel(new BorderLayout(12, 0));
         topBar.setBorder(BorderFactory.createEmptyBorder(8, 8, 4, 8));
 
@@ -76,7 +79,7 @@ public class MainFrame extends JFrame implements ModelListener {
         topBar.add(buttonsGroup, BorderLayout.WEST);
         topBar.add(eventLabel, BorderLayout.CENTER);
 
-        // 2. Правая панель с уникальными инструментальными окнами
+        // 2. Правая панель с инструментальными окнами (без ограничения числа экземпляров)
         JPanel sidePanel = new JPanel();
         sidePanel.setLayout(new BoxLayout(sidePanel, BoxLayout.Y_AXIS));
         sidePanel.setBorder(BorderFactory.createCompoundBorder(
@@ -89,12 +92,9 @@ public class MainFrame extends JFrame implements ModelListener {
         JButton openTrendsBtn = createSideButton("Тренды (.bin / SQLite)");
         JButton runTestsBtn = createSideButton("Тестирование (4 теста)");
 
-        openControlBtn.addActionListener(e -> controlWindow = toggleWindow(
-                controlWindow, () -> new ControlWindow(controller, 1), () -> controlWindow = null));
-        openDynamicBtn.addActionListener(e -> dynamicWindow = toggleWindow(
-                dynamicWindow, () -> new DynamicDashboardWindow(controller, 1), () -> dynamicWindow = null));
-        openTrendsBtn.addActionListener(e -> trendsWindow = toggleWindow(
-                trendsWindow, () -> new TrendsWindow(controller, 1), () -> trendsWindow = null));
+        openControlBtn.addActionListener(e -> openWindow(openControlIds, n -> new ControlWindow(controller, n)));
+        openDynamicBtn.addActionListener(e -> openWindow(openDynamicIds, n -> new DynamicDashboardWindow(controller, n)));
+        openTrendsBtn.addActionListener(e -> openWindow(openTrendsIds, n -> new TrendsWindow(controller, n)));
         runTestsBtn.addActionListener(e -> ModelTestSuite.runAndShowReport());
 
         sidePanel.add(Box.createVerticalStrut(6));
@@ -130,6 +130,23 @@ public class MainFrame extends JFrame implements ModelListener {
         setLocationRelativeTo(null);
     }
 
+    private void openWindow(Set<Integer> activeNumbers, IntFunction<JFrame> factory) {
+        int num = 1;
+        while (activeNumbers.contains(num)) {
+            num++;
+        }
+        activeNumbers.add(num);
+        int assigned = num;
+        JFrame win = factory.apply(assigned);
+        win.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                activeNumbers.remove(assigned);
+            }
+        });
+        win.setVisible(true);
+    }
+
     private void resetEventLabel() {
         eventLabel.setForeground(Color.DARK_GRAY);
         eventLabel.setText("События: нет");
@@ -140,29 +157,6 @@ public class MainFrame extends JFrame implements ModelListener {
         if (!target.equals(playPauseBtn.getText())) {
             playPauseBtn.setText(target);
         }
-    }
-
-    /** Открывает окно, а при повторном клике сворачивает или разворачивает его. */
-    private <T extends JFrame> T toggleWindow(T existing, Supplier<T> creator, Runnable clearRef) {
-        if (existing == null || !existing.isDisplayable()) {
-            T win = creator.get();
-            win.addWindowListener(new WindowAdapter() {
-                @Override
-                public void windowClosed(WindowEvent e) {
-                    clearRef.run();
-                }
-            });
-            win.setVisible(true);
-            return win;
-        }
-        if ((existing.getExtendedState() & Frame.ICONIFIED) != 0) {
-            existing.setExtendedState(Frame.NORMAL);
-            existing.toFront();
-            existing.requestFocus();
-        } else {
-            existing.setExtendedState(Frame.ICONIFIED);
-        }
-        return existing;
     }
 
     private JButton createSideButton(String text) {
@@ -189,17 +183,14 @@ public class MainFrame extends JFrame implements ModelListener {
     }
 
     @Override
-    public void onModelEvent(String eventName, SpringPendulumState state) {
+    public void onModelEvent(ModelEvent event, SpringPendulumState state) {
         SwingUtilities.invokeLater(() -> {
-            if ("MAX_STRETCH_EXCEEDED".equals(eventName)) {
+            if (event == ModelEvent.MAX_STRETCH_EXCEEDED) {
                 eventLabel.setForeground(new Color(195, 35, 35));
                 eventLabel.setText(String.format("⚠ Превышен порог R_max (при R = %.2f м)", state.r()));
-            } else if ("STRETCH_NORMALIZED".equals(eventName)) {
+            } else if (event == ModelEvent.STRETCH_NORMALIZED) {
                 eventLabel.setForeground(new Color(30, 135, 65));
                 eventLabel.setText(String.format("✓ Растяжение в норме (R = %.2f м)", state.r()));
-            } else {
-                eventLabel.setForeground(Color.DARK_GRAY);
-                eventLabel.setText(String.format("Событие: %s (R = %.2f м)", eventName, state.r()));
             }
         });
     }

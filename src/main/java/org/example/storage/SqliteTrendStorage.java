@@ -19,6 +19,15 @@ public class SqliteTrendStorage {
         }
     }
 
+    private static Connection openConnection() throws SQLException {
+        Connection conn = DriverManager.getConnection(DB_URL);
+        try (Statement st = conn.createStatement()) {
+            st.execute("PRAGMA foreign_keys = ON");
+        }
+        initTables(conn);
+        return conn;
+    }
+
     private static void initTables(Connection conn) throws SQLException {
         try (Statement st = conn.createStatement()) {
             st.execute("""
@@ -30,19 +39,20 @@ public class SqliteTrendStorage {
                     """);
             st.execute("""
                     CREATE TABLE IF NOT EXISTS trend_points (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
                         session_id INTEGER NOT NULL,
                         param TEXT NOT NULL,
                         time REAL NOT NULL,
                         value REAL NOT NULL,
-                        FOREIGN KEY (session_id) REFERENCES sessions(id)
+                        FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
                     )
                     """);
+            st.execute("CREATE INDEX IF NOT EXISTS idx_points_session ON trend_points(session_id)");
         }
     }
 
     public static void saveSession(String sessionName, Map<TrendParameter, List<TimedValue>> trends) throws SQLException {
-        try (Connection conn = DriverManager.getConnection(DB_URL)) {
-            initTables(conn);
+        try (Connection conn = openConnection()) {
             conn.setAutoCommit(false);
 
             int sessionId;
@@ -80,17 +90,15 @@ public class SqliteTrendStorage {
 
     public static List<SessionInfo> listSessions() throws SQLException {
         List<SessionInfo> list = new ArrayList<>();
-        try (Connection conn = DriverManager.getConnection(DB_URL)) {
-            initTables(conn);
-            try (Statement st = conn.createStatement();
-                 ResultSet rs = st.executeQuery("SELECT id, name, created_at FROM sessions ORDER BY id DESC")) {
-                while (rs.next()) {
-                    list.add(new SessionInfo(
-                            rs.getInt("id"),
-                            rs.getString("name"),
-                            rs.getString("created_at")
-                    ));
-                }
+        try (Connection conn = openConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT id, name, created_at FROM sessions ORDER BY id DESC")) {
+            while (rs.next()) {
+                list.add(new SessionInfo(
+                        rs.getInt("id"),
+                        rs.getString("name"),
+                        rs.getString("created_at")
+                ));
             }
         }
         return list;
@@ -98,17 +106,15 @@ public class SqliteTrendStorage {
 
     public static Map<TrendParameter, List<TimedValue>> loadSession(int sessionId) throws SQLException {
         Map<TrendParameter, List<TimedValue>> result = new EnumMap<>(TrendParameter.class);
-        try (Connection conn = DriverManager.getConnection(DB_URL)) {
-            initTables(conn);
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT param, time, value FROM trend_points WHERE session_id = ? ORDER BY time ASC")) {
-                ps.setInt(1, sessionId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        TrendParameter param = TrendParameter.valueOf(rs.getString("param"));
-                        result.computeIfAbsent(param, k -> new ArrayList<>())
-                                .add(new TimedValue(rs.getDouble("time"), rs.getDouble("value")));
-                    }
+        try (Connection conn = openConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "SELECT param, time, value FROM trend_points WHERE session_id = ? ORDER BY time ASC")) {
+            ps.setInt(1, sessionId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    TrendParameter param = TrendParameter.valueOf(rs.getString("param"));
+                    result.computeIfAbsent(param, k -> new ArrayList<>())
+                            .add(new TimedValue(rs.getDouble("time"), rs.getDouble("value")));
                 }
             }
         }

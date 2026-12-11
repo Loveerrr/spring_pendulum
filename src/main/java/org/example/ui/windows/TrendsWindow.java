@@ -275,12 +275,26 @@ public class TrendsWindow extends JFrame {
         plotPanel.setData(selected, snapshot, from, to, gapThreshold);
     }
 
-    private void saveToBin() {
-        Map<TrendParameter, List<TimedValue>> data = recorder.getAllDataCopy();
-        if (data.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Нет записанных данных для сохранения.");
-            return;
+    private Map<TrendParameter, List<TimedValue>> getSelectedSnapshotForSave() {
+        List<TrendParameter> selected = getSelectedParametersList();
+        if (selected.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Выберите хотя бы один параметр для сохранения!",
+                    "Внимание", JOptionPane.WARNING_MESSAGE);
+            return null;
         }
+        Map<TrendParameter, List<TimedValue>> data =
+                recorder.getSnapshot(EnumSet.copyOf(selected), 0, Double.MAX_VALUE);
+        if (data.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Нет записанных данных для выбранных параметров.");
+            return null;
+        }
+        return data;
+    }
+
+    private void saveToBin() {
+        Map<TrendParameter, List<TimedValue>> data = getSelectedSnapshotForSave();
+        if (data == null) return;
+
         JFileChooser chooser = new JFileChooser();
         chooser.setFileFilter(new FileNameExtensionFilter("Бинарные тренды (*.bin)", "bin"));
         if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
@@ -311,11 +325,9 @@ public class TrendsWindow extends JFrame {
     }
 
     private void saveToDb() {
-        Map<TrendParameter, List<TimedValue>> data = recorder.getAllDataCopy();
-        if (data.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Нет записанных данных для сохранения.");
-            return;
-        }
+        Map<TrendParameter, List<TimedValue>> data = getSelectedSnapshotForSave();
+        if (data == null) return;
+
         String name = JOptionPane.showInputDialog(this, "Введите название записи для БД:", "Эксперимент 1");
         if (name == null || name.isBlank()) return;
         try {
@@ -464,8 +476,8 @@ public class TrendsWindow extends JFrame {
                 for (int i = 1; i < pts.size(); i++) {
                     TimedValue p1 = pts.get(i - 1);
                     TimedValue p2 = pts.get(i);
-                    // Не соединяем прямой линией разрыв после паузы
-                    if (p2.time() - p1.time() > gapThreshold) continue;
+                    // Не соединяем прямой линией разрыв после паузы или сброса
+                    if (p2.time() <= p1.time() || p2.time() - p1.time() > gapThreshold) continue;
 
                     int x1 = padL + (int) ((p1.time() - viewFrom) / spanT * plotW);
                     int x2 = padL + (int) ((p2.time() - viewFrom) / spanT * plotW);

@@ -98,7 +98,16 @@ public class DynamicDashboardWindow extends JFrame implements ModelListener {
     private void addSensor(MetricOption option) {
         if (option == null) return;
 
-        RollingChartPanel chart = new RollingChartPanel(option.label, option.color, 200);
+        RollingChartPanel chart = (option == MetricOption.LENGTH)
+                ? new RollingChartPanel(
+                        option.label,
+                        option.color,
+                        200,
+                        controller.getParams().maxStretch(),
+                        tv -> SwingUtilities.invokeLater(() -> setTitle(
+                                String.format("Динамическая панель датчиков (R > R_max при t=%.2f с)", tv.time())))
+                )
+                : new RollingChartPanel(option.label, option.color, 200);
         SensorItem item = new SensorItem(chart, option.extractor);
         activeSensors.add(item);
 

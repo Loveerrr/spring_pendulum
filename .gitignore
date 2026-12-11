@@ -3,6 +3,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 .kotlin
+trends.db
+*.bin
+.idea/
 
 ### IntelliJ IDEA ###
 .idea/modules.xml

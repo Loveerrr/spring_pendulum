@@ -45,7 +45,6 @@ public class SpringPendulumController implements ModelCommands {
             return;
         }
 
-
         int subSteps = (int) Math.round((TICK_MS / 1000.0) / DT);
         for (int i = 0; i < subSteps; i++) {
             stepRK4(DT);
@@ -126,10 +125,10 @@ public class SpringPendulumController implements ModelCommands {
         boolean exceeded = state.r() > params.maxStretch();
         if (exceeded && !stretchAlertActive) {
             stretchAlertActive = true;
-            notifyEvent("MAX_STRETCH_EXCEEDED", state);
+            notifyEvent(ModelEvent.MAX_STRETCH_EXCEEDED, state);
         } else if (!exceeded && stretchAlertActive) {
             stretchAlertActive = false;
-            notifyEvent("STRETCH_NORMALIZED", state);
+            notifyEvent(ModelEvent.STRETCH_NORMALIZED, state);
         }
     }
 
@@ -139,9 +138,9 @@ public class SpringPendulumController implements ModelCommands {
         }
     }
 
-    private void notifyEvent(String eventName, SpringPendulumState state) {
+    private void notifyEvent(ModelEvent event, SpringPendulumState state) {
         for (ModelListener listener : listeners) {
-            listener.onModelEvent(eventName, state);
+            listener.onModelEvent(event, state);
         }
     }
 

@@ -69,16 +69,23 @@ public class TrendRecorder {
 
     private synchronized void pollModel() {
         SpringPendulumState state = controller.getCurrentState();
+        double t = state.time();
+        boolean added = false;
+
         for (TrendParameter param : activeParameters) {
-            data.computeIfAbsent(param, k -> new ArrayList<>())
-                    .add(new TimedValue(state.time(), param.extract(state)));
+            List<TimedValue> series = data.computeIfAbsent(param, k -> new ArrayList<>());
+            if (!series.isEmpty() && t <= series.get(series.size() - 1).time()) {
+                continue;
+            }
+            series.add(new TimedValue(t, param.extract(state)));
+            added = true;
         }
-        if (onDataUpdated != null) {
+        if (added && onDataUpdated != null) {
             onDataUpdated.run();
         }
     }
 
-    //  возвращает копию трендов для выбранного набора параметров и времени
+    // возвращает копию трендов для выбранного набора параметров и времени
     public synchronized Map<TrendParameter, List<TimedValue>> getSnapshot(
             Set<TrendParameter> filterParams, double fromTime, double toTime) {
         Map<TrendParameter, List<TimedValue>> result = new EnumMap<>(TrendParameter.class);
