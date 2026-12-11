@@ -12,6 +12,9 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.IntFunction;
 
 public class MainFrame extends JFrame implements ModelListener {
 
@@ -21,9 +24,9 @@ public class MainFrame extends JFrame implements ModelListener {
     private final JLabel statusLabel = new JLabel("Готово к запуску (нажмите «Старт»)");
     private final JLabel eventLabel = new JLabel("События: нет");
 
-    private int controlCounter = 0;
-    private int dynamicCounter = 0;
-    private int trendsCounter = 0;
+    private final Set<Integer> openControlIds = new HashSet<>();
+    private final Set<Integer> openDynamicIds = new HashSet<>();
+    private final Set<Integer> openTrendsIds = new HashSet<>();
 
     public MainFrame() {
         super("Пружинный маятник");
@@ -89,9 +92,9 @@ public class MainFrame extends JFrame implements ModelListener {
         JButton openTrendsBtn = createSideButton("Тренды (.bin / SQLite)");
         JButton runTestsBtn = createSideButton("Тестирование (4 теста)");
 
-        openControlBtn.addActionListener(e -> new ControlWindow(controller, ++controlCounter).setVisible(true));
-        openDynamicBtn.addActionListener(e -> new DynamicDashboardWindow(controller, ++dynamicCounter).setVisible(true));
-        openTrendsBtn.addActionListener(e -> new TrendsWindow(controller, ++trendsCounter).setVisible(true));
+        openControlBtn.addActionListener(e -> openWindow(openControlIds, n -> new ControlWindow(controller, n)));
+        openDynamicBtn.addActionListener(e -> openWindow(openDynamicIds, n -> new DynamicDashboardWindow(controller, n)));
+        openTrendsBtn.addActionListener(e -> openWindow(openTrendsIds, n -> new TrendsWindow(controller, n)));
         runTestsBtn.addActionListener(e -> ModelTestSuite.runAndShowReport());
 
         sidePanel.add(Box.createVerticalStrut(6));
@@ -125,6 +128,23 @@ public class MainFrame extends JFrame implements ModelListener {
         pack();
         setResizable(false);
         setLocationRelativeTo(null);
+    }
+
+    private void openWindow(Set<Integer> activeNumbers, IntFunction<JFrame> factory) {
+        int num = 1;
+        while (activeNumbers.contains(num)) {
+            num++;
+        }
+        activeNumbers.add(num);
+        int assigned = num;
+        JFrame win = factory.apply(assigned);
+        win.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                activeNumbers.remove(assigned);
+            }
+        });
+        win.setVisible(true);
     }
 
     private void resetEventLabel() {
