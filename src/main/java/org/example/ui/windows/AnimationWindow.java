@@ -1,9 +1,10 @@
-package org.example.ui;
+package org.example.ui.windows;
 
-import org.example.ui.components.PendulumViewPanel;
 import org.example.model.ModelCommands;
+import org.example.model.ModelEvent;
 import org.example.model.ModelListener;
 import org.example.model.SpringPendulumState;
+import org.example.ui.components.PendulumViewPanel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -51,8 +52,15 @@ public class AnimationWindow extends JFrame implements ModelListener {
     }
 
     @Override
-    public void onModelEvent(String eventName, SpringPendulumState state) {
-        SwingUtilities.invokeLater(() ->
-                eventLabel.setText(String.format("Событие: %s (R=%.2f м)", eventName, state.r())));
+    public void onModelEvent(ModelEvent event, SpringPendulumState state) {
+        SwingUtilities.invokeLater(() -> {
+            if (event == ModelEvent.MAX_STRETCH_EXCEEDED) {
+                eventLabel.setForeground(new Color(195, 35, 35));
+                eventLabel.setText(String.format("Превышен порог R_max (R = %.2f м)", state.r()));
+            } else if (event == ModelEvent.STRETCH_NORMALIZED) {
+                eventLabel.setForeground(new Color(30, 135, 65));
+                eventLabel.setText(String.format("Растяжение в норме (R = %.2f м)", state.r()));
+            }
+        });
     }
 }

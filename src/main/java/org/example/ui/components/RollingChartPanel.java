@@ -19,18 +19,27 @@ public class RollingChartPanel extends JPanel {
 
     private double alertThreshold = Double.POSITIVE_INFINITY;
     private Consumer<TimedValue> thresholdListener;
+    private boolean thresholdExceeded = false;
 
     public RollingChartPanel(String title, Color lineColor, int maxPoints) {
+        this(title, lineColor, maxPoints, Double.POSITIVE_INFINITY, null);
+    }
+
+    public RollingChartPanel(String title, Color lineColor, int maxPoints,
+                             double threshold, Consumer<TimedValue> listener) {
         this.title = title;
         this.lineColor = lineColor;
         this.maxPoints = maxPoints;
+        this.alertThreshold = threshold;
+        this.thresholdListener = listener;
         setPreferredSize(new Dimension(420, 200));
         setBackground(Color.WHITE);
     }
 
-    public void setThresholdListener(double threshold, Consumer<TimedValue> listener) {
+    public synchronized void setThresholdListener(double threshold, Consumer<TimedValue> listener) {
         this.alertThreshold = threshold;
         this.thresholdListener = listener;
+        this.thresholdExceeded = false;
     }
 
     public synchronized void addPoint(double time, double value) {
@@ -39,14 +48,22 @@ public class RollingChartPanel extends JPanel {
         while (points.size() > maxPoints) {
             points.removeFirst();
         }
-        if (value > alertThreshold && thresholdListener != null) {
-            thresholdListener.accept(tv);
+        if (Double.isFinite(alertThreshold)) {
+            if (value > alertThreshold && !thresholdExceeded) {
+                thresholdExceeded = true;
+                if (thresholdListener != null) {
+                    thresholdListener.accept(tv);
+                }
+            } else if (value <= alertThreshold) {
+                thresholdExceeded = false;
+            }
         }
         SwingUtilities.invokeLater(this::repaint);
     }
 
     public synchronized void clear() {
         points.clear();
+        thresholdExceeded = false;
         SwingUtilities.invokeLater(this::repaint);
     }
 
@@ -79,8 +96,10 @@ public class RollingChartPanel extends JPanel {
         g2.drawRect(padLeft, padTop, plotW, plotH);
 
         List<TimedValue> copy;
+        double thresholdCopy;
         synchronized (this) {
             copy = new ArrayList<>(points);
+            thresholdCopy = alertThreshold;
         }
 
         if (copy.size() < 2) {
@@ -101,6 +120,21 @@ public class RollingChartPanel extends JPanel {
         g2.drawString(String.format("%.2f", maxVal), 4, padTop + 10);
         g2.drawString(String.format("%.2f", minVal), 4, padTop + plotH);
 
+        // пунктирная линия порога, если порог конечен и попадает в диапазон
+        if (Double.isFinite(thresholdCopy)) {
+            int yThresh = padTop + plotH - (int) ((thresholdCopy - minVal) / (maxVal - minVal) * plotH);
+            if (yThresh >= padTop && yThresh <= padTop + plotH) {
+                Stroke oldStroke = g2.getStroke();
+                g2.setColor(new Color(210, 50, 50));
+                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
+                        10f, new float[]{6f, 4f}, 0f));
+                g2.drawLine(padLeft, yThresh, padLeft + plotW, yThresh);
+                g2.setFont(new Font("SansSerif", Font.PLAIN, 10));
+                g2.drawString(String.format("порог %.2f", thresholdCopy), padLeft + 6, Math.max(padTop + 11, yThresh - 4));
+                g2.setStroke(oldStroke);
+            }
+        }
+
         // линия графика
         g2.setColor(lineColor);
         g2.setStroke(new BasicStroke(2f));
@@ -114,6 +148,7 @@ public class RollingChartPanel extends JPanel {
 
         // подписи х
         g2.setColor(Color.GRAY);
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 10));
         g2.drawString(String.format("%.1f с", copy.get(0).time()), padLeft, h - 8);
         g2.drawString(String.format("%.1f с", copy.get(copy.size() - 1).time()), w - 45, h - 8);
 

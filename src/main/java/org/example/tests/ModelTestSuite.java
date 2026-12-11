@@ -1,4 +1,4 @@
-package tests;
+package org.example.tests;
 
 import org.example.model.*;
 
@@ -161,8 +161,8 @@ public class ModelTestSuite {
             }
 
             @Override
-            public void onModelEvent(String eventName, SpringPendulumState s) {
-                events.add(eventName + "@" + String.format("%.2fс", s.time()));
+            public void onModelEvent(ModelEvent event, SpringPendulumState s) {
+                events.add(event.name() + "@" + String.format("%.2fс", s.time()));
             }
         });
 
@@ -170,8 +170,8 @@ public class ModelTestSuite {
         sleepQuietly(2000);
         ctrl.stop();
 
-        boolean hasExceeded = events.stream().anyMatch(e -> e.startsWith("MAX_STRETCH_EXCEEDED"));
-        boolean hasNormalized = events.stream().anyMatch(e -> e.startsWith("STRETCH_NORMALIZED"));
+        boolean hasExceeded = events.stream().anyMatch(e -> e.startsWith(ModelEvent.MAX_STRETCH_EXCEEDED.name()));
+        boolean hasNormalized = events.stream().anyMatch(e -> e.startsWith(ModelEvent.STRETCH_NORMALIZED.name()));
         boolean passed = hasExceeded && hasNormalized;
 
         String details = "Зафиксированные события: " + (events.isEmpty() ? "нет" : String.join(", ", events));
